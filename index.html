@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chrome DevTools MCP — Tutorial Técnico Completo | Rubén Sbarsky</title>
+<style>
+:root{
+  --bg:#0a0e1a; --card:#0f172a; --border:#1e3a5f; --cyan:#00d4ff;
+  --green:#22c55e; --amber:#f59e0b; --red:#ef4444; --purple:#a855f7;
+  --text:#e2e8f0; --muted:#94a3b8; --dim:#64748b; --deep:#070b14;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  line-height:1.65; padding-top:78px; overflow-x:hidden;
+  background-image:radial-gradient(ellipse 800px 400px at 85% -5%,rgba(0,212,255,.06),transparent),
+                   radial-gradient(ellipse 700px 420px at 5% 40%,rgba(168,85,247,.05),transparent);
+}
+::selection{background:rgba(0,212,255,.3)}
+
+/* ---------- Barra de progreso ---------- */
+#progressBar{position:fixed;top:0;left:0;height:4px;width:0%;z-index:1000;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+  box-shadow:0 0 12px rgba(0,212,255,.7);transition:width .08s linear}
+
+/* ---------- Navbar ---------- */
+.navbar{position:fixed;top:4px;left:0;right:0;z-index:900;height:60px;
+  background:rgba(10,14,26,.94);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 14px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--cyan);
+  white-space:nowrap;font-size:15px;letter-spacing:.5px;padding:0 6px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+.nav-scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:6px 2px}
+.nav-scroll::-webkit-scrollbar{display:none}
+.nav-btn{background:transparent;border:1px solid transparent;color:var(--muted);
+  padding:9px 15px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;
+  white-space:nowrap;font-family:inherit;transition:all .25s;min-height:40px}
+.nav-btn:hover{color:var(--cyan);background:rgba(0,212,255,.08)}
+.nav-btn.active{color:var(--cyan);background:rgba(0,212,255,.12);
+  border-color:rgba(0,212,255,.45);box-shadow:0 0 14px rgba(0,212,255,.15)}
+.nav-btn.credits-btn{color:#c084fc;border-color:rgba(168,85,247,.4)}
+.nav-btn.credits-btn:hover,.nav-btn.credits-btn.active{color:#e9d5ff;background:rgba(168,85,247,.16);border-color:var(--purple)}
+
+/* ---------- Vistas SPA ---------- */
+.view{display:none}
+.view.active{display:block;animation:fadeUp .5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.container{max-width:1180px;margin:0 auto;padding:34px 20px 60px}
+
+/* ---------- Tipografía ---------- */
+h1{font-size:clamp(34px,6vw,58px);font-weight:800;letter-spacing:-1px;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  margin:18px 0 8px;text-align:center}
+h2.sec{font-size:clamp(26px,4vw,36px);font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h2.sec .ico{font-size:.85em}
+h2.sec::after{content:"";display:block;width:100%;height:3px;margin-top:10px;border-radius:2px;
+  background:linear-gradient(90deg,var(--cyan),transparent 65%)}
+h3{color:var(--cyan);font-size:clamp(19px,2.6vw,23px);margin:26px 0 12px}
+h4{color:#bae6fd;font-size:16px;margin:16px 0 8px}
+p{margin:12px 0;color:var(--text)}
+.muted{color:var(--muted)}
+.lead{font-size:clamp(16px,2.2vw,19px);color:var(--muted);max-width:900px}
+code.inline{background:#0d1830;border:1px solid var(--border);padding:2px 8px;border-radius:6px;
+  font-family:Consolas,'Courier New',monospace;font-size:.88em;color:#7dd3fc;word-break:break-word}
+
+/* ---------- Portada HOME ---------- */
+.cover-wrap{margin:0 0 26px;border-radius:16px;overflow:hidden;border:1px solid var(--border);
+  box-shadow:0 0 40px rgba(0,212,255,.12),0 18px 50px rgba(0,0,0,.5);animation:coverGlow 4s ease-in-out infinite}
+@keyframes coverGlow{0%,100%{box-shadow:0 0 28px rgba(0,212,255,.10),0 18px 50px rgba(0,0,0,.5)}
+  50%{box-shadow:0 0 52px rgba(0,212,255,.24),0 18px 50px rgba(0,0,0,.5)}}
+svg.cover{display:block;width:100%;height:auto;background:#0a0e1a}
+.badge{display:inline-block;border:1px solid rgba(0,212,255,.5);color:var(--cyan);
+  background:rgba(0,212,255,.08);padding:8px 18px;border-radius:999px;font-size:13px;
+  font-weight:700;letter-spacing:2px;text-transform:uppercase}
+.home-head{text-align:center}
+.subtitle{font-size:clamp(17px,2.6vw,22px);color:#bae6fd;font-weight:600}
+.desc{max-width:860px;margin:14px auto;color:var(--muted);font-size:clamp(15px,2vw,17px)}
+.quote{max-width:760px;margin:26px auto;padding:20px 26px;border-left:4px solid var(--cyan);
+  background:linear-gradient(90deg,rgba(0,212,255,.09),transparent);border-radius:0 12px 12px 0;
+  font-style:italic;font-size:clamp(16px,2.3vw,20px);color:#e0f2fe;text-align:left}
+.quote small{display:block;margin-top:8px;color:var(--dim);font-style:normal;font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px 14px;text-align:center;transition:transform .25s,border-color .25s}
+.metric:hover{transform:translateY(-4px);border-color:var(--cyan)}
+.metric .num{font-size:clamp(24px,3.4vw,34px);font-weight:800;color:var(--cyan);display:block}
+.metric:nth-child(2) .num{color:var(--purple)}
+.metric:nth-child(3) .num{color:var(--green)}
+.metric:nth-child(4) .num{color:var(--amber)}
+.metric .lbl{font-size:13px;color:var(--muted);margin-top:6px;display:block}
+.meta-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0}
+.chip{background:var(--card);border:1px solid var(--border);border-radius:999px;
+  padding:8px 16px;font-size:13.5px;color:var(--muted);font-weight:600}
+.chip b{color:var(--cyan)}
+.cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:26px 0 10px}
+.btn{border:none;cursor:pointer;font-family:inherit;font-weight:700;font-size:15px;
+  padding:14px 28px;border-radius:10px;transition:all .25s;min-height:48px}
+.btn-primary{background:linear-gradient(90deg,var(--cyan),#38bdf8);color:#04121c;box-shadow:0 6px 22px rgba(0,212,255,.35)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,212,255,.5)}
+.btn-ghost{background:transparent;color:#c084fc;border:1px solid var(--purple)}
+.btn-ghost:hover{background:rgba(168,85,247,.14);transform:translateY(-2px)}
+
+/* ---------- Índice ---------- */
+.toc{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:26px;margin-top:30px}
+.toc h3{margin-top:0}
+.toc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.toc-item{display:flex;align-items:center;gap:12px;background:#0d1830;border:1px solid var(--border);
+  border-radius:10px;padding:14px 16px;cursor:pointer;color:var(--text);font-family:inherit;
+  font-size:14.5px;font-weight:600;text-align:left;transition:all .25s;min-height:52px;width:100%}
+.toc-item:hover{border-color:var(--cyan);transform:translateX(4px);background:rgba(0,212,255,.07)}
+.toc-item .n{color:var(--cyan);font-weight:800;font-family:Consolas,monospace;font-size:17px}
+
+/* ---------- Cards / grids ---------- */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;margin:18px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.req-card{position:relative;overflow:hidden}
+.req-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--cyan)}
+.req-card:nth-child(2)::before{background:var(--green)}
+.req-card:nth-child(3)::before{background:var(--purple)}
+.req-card:nth-child(4)::before{background:var(--amber)}
+.req-num{display:inline-block;font-family:Consolas,monospace;font-size:12px;font-weight:700;
+  color:var(--cyan);border:1px solid rgba(0,212,255,.4);border-radius:6px;padding:3px 9px;margin-bottom:10px;background:rgba(0,212,255,.07)}
+ul.clean{list-style:none;margin:10px 0}
+ul.clean li{padding-left:26px;position:relative;margin:9px 0;color:var(--text)}
+ul.clean li::before{content:"▸";position:absolute;left:6px;color:var(--cyan);font-weight:700}
+ul.check li::before{content:"✓";color:var(--green)}
+
+/* ---------- Callouts ---------- */
+.callout{border-radius:10px;padding:18px 20px 18px 56px;margin:18px 0;position:relative;border:1px solid;font-size:15px}
+.callout::before{position:absolute;left:18px;top:16px;font-size:21px}
+.callout .co-title{font-weight:800;letter-spacing:1.5px;font-size:12.5px;display:block;margin-bottom:6px;text-transform:uppercase}
+.co-info{background:rgba(0,212,255,.07);border-color:rgba(0,212,255,.4)}
+.co-info::before{content:"ℹ"}
+.co-info .co-title{color:var(--cyan)}
+.co-ejemplo{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.45)}
+.co-ejemplo::before{content:"✦"}
+.co-ejemplo .co-title{color:var(--green)}
+.co-warn{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.45)}
+.co-warn::before{content:"⚠"}
+.co-warn .co-title{color:var(--amber)}
+.co-error{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.45)}
+.co-error::before{content:"⛔"}
+.co-error .co-title{color:var(--red)}
+
+/* ---------- Tabla ---------- */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;margin:18px 0;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:640px;font-size:14.5px}
+th{background:#0d1830;color:var(--cyan);text-align:left;padding:14px 16px;font-size:13.5px;letter-spacing:.6px;text-transform:uppercase;border-bottom:2px solid var(--border)}
+td{padding:13px 16px;border-bottom:1px solid rgba(30,58,95,.55);color:var(--text);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td:first-child{font-weight:700;color:#bae6fd;white-space:nowrap}
+td:nth-child(2){color:var(--muted)}
+td:nth-child(3){color:#d1fae5}
+tbody tr:hover{background:rgba(0,212,255,.04)}
+
+/* ---------- Código ---------- */
+.code-block{background:var(--deep);border:1px solid var(--border);border-radius:10px;margin:18px 0;overflow:hidden}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:#0d1424;border-bottom:1px solid var(--border);padding:9px 14px}
+.code-head .fname{font-family:Consolas,monospace;font-size:12.5px;color:#7dd3fc;display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code-head .dots{display:flex;gap:5px}
+.code-head .dots i{width:9px;height:9px;border-radius:50%;display:block}
+.copy-btn{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.4);color:var(--cyan);
+  border-radius:7px;padding:6px 13px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:700;transition:all .2s;white-space:nowrap;min-height:34px}
+.copy-btn:hover{background:rgba(0,212,255,.22)}
+pre{padding:18px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+pre code{font-family:Consolas,'Courier New',monospace;font-size:13.5px;line-height:1.62;color:#dbeafe;white-space:pre;display:block}
+pre.terminal code{color:#86efac}
+pre.ascii code{color:#94a3b8;font-size:12px;line-height:1.5}
+.lang-tag{font-size:11px;color:var(--amber);border:1px solid rgba(245,158,11,.45);border-radius:5px;padding:2px 8px;font-weight:700;letter-spacing:1px}
+
+/* ---------- Diagrama arquitectura ---------- */
+.arch-diagram{display:flex;align-items:stretch;justify-content:center;gap:0;flex-wrap:wrap;margin:24px 0}
+.arch-node{background:var(--card);border:2px solid var(--border);border-radius:14px;padding:22px 20px;min-width:230px;flex:1;max-width:340px;text-align:center;position:relative}
+.arch-node.client{border-color:rgba(0,212,255,.55)}
+.arch-node.server{border-color:rgba(168,85,247,.6)}
+.arch-node .big{font-size:34px}
+.arch-node h4{margin:8px 0 4px;color:var(--text);font-size:17px}
+.arch-node small{color:var(--muted);font-size:13px;display:block}
+.arch-link{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:10px 16px;min-width:170px}
+.arch-link .flow{font-family:Consolas,monospace;font-size:13px;padding:7px 10px;border-radius:8px;text-align:center;font-weight:700}
+.flow.rq{color:var(--cyan);background:rgba(0,212,255,.08);border:1px dashed rgba(0,212,255,.4);animation:slideR 2.2s infinite}
+.flow.rs{color:var(--green);background:rgba(34,197,94,.08);border:1px dashed rgba(34,197,94,.4);animation:slideL 2.2s infinite}
+@keyframes slideR{0%{transform:translateX(-5px);opacity:.7}50%{transform:translateX(5px);opacity:1}100%{transform:translateX(-5px);opacity:.7}}
+@keyframes slideL{0%{transform:translateX(5px);opacity:.7}50%{transform:translateX(-5px);opacity:1}100%{transform:translateX(5px);opacity:.7}}
+.arch-link .lbl{font-size:11.5px;color:var(--dim);text-align:center;letter-spacing:1px}
+
+/* ---------- Timeline / pasos ---------- */
+.steps{margin:20px 0;position:relative;padding-left:8px}
+.step{display:flex;gap:16px;margin-bottom:6px}
+.step-rail{display:flex;flex-direction:column;align-items:center}
+.step-num{width:40px;height:40px;border-radius:50%;background:var(--card);border:2px solid var(--cyan);
+  color:var(--cyan);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;font-family:Consolas,monospace}
+.step-line{flex:1;width:2px;background:linear-gradient(180deg,var(--border),transparent);margin:4px 0}
+.step-body{padding-bottom:20px}
+.step-body b{color:#bae6fd;font-size:16px}
+.step-body p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+
+/* ---------- Tabs ---------- */
+.tabs{margin-top:14px}
+.tab-bar{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin;border-bottom:1px solid var(--border)}
+.tab-bar::-webkit-scrollbar{height:6px}
+.tab-bar::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.tab-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:10px 16px;
+  border-radius:9px 9px 0 0;cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:700;white-space:nowrap;transition:all .2s;min-height:44px}
+.tab-btn:hover{color:var(--cyan)}
+.tab-btn.active{color:#04121c;background:linear-gradient(90deg,var(--cyan),#38bdf8);border-color:var(--cyan)}
+.tab-panel{display:none;padding-top:22px}
+.tab-panel.active{display:block;animation:fadeUp .4s ease}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
+.pager button{background:#0d1830;border:1px solid var(--border);color:var(--muted);padding:11px 18px;border-radius:9px;cursor:pointer;font-family:inherit;font-weight:700;font-size:13.5px;transition:all .2s;min-height:46px}
+.pager button:hover{border-color:var(--cyan);color:var(--cyan)}
+.flow-chips{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.flow-chip{background:#0d1830;border:1px solid var(--border);border-radius:999px;padding:8px 15px;font-size:13px;color:#bae6fd;font-weight:600}
+.flow-arrow{color:var(--cyan);font-weight:800}
+
+/* ---------- Tools cards / acordeón ---------- */
+.acc-item{background:var(--card);border:1px solid var(--border);border-radius:12px;margin:12px 0;overflow:hidden;transition:border-color .25s}
+.acc-item.open{border-color:rgba(0,212,255,.55)}
+.acc-head{width:100%;display:flex;align-items:center;gap:14px;padding:17px 18px;background:transparent;
+  border:none;cursor:pointer;color:var(--text);font-family:inherit;font-size:15.5px;font-weight:700;text-align:left;min-height:56px}
+.acc-head:hover{color:var(--cyan)}
+.acc-head .tool-ico{width:38px;height:38px;border-radius:10px;background:rgba(0,212,255,.1);
+  border:1px solid rgba(0,212,255,.4);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.acc-head .acc-title{flex:1;min-width:0}
+.acc-head .acc-title small{display:block;color:var(--dim);font-weight:500;font-size:12.5px;font-family:Consolas,monospace}
+.acc-caret{color:var(--cyan);transition:transform .3s;flex-shrink:0;font-size:13px}
+.acc-item.open .acc-caret{transform:rotate(180deg)}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .38s ease}
+.acc-inner{padding:4px 18px 20px;color:var(--muted);font-size:14.5px;border-top:1px dashed rgba(30,58,95,.7)}
+.acc-inner .used{margin-top:10px}
+.used .chip{font-size:12px;padding:5px 12px}
+
+/* ---------- Cierre ---------- */
+.final-box{background:linear-gradient(135deg,rgba(0,212,255,.1),rgba(168,85,247,.1));
+  border:1px solid rgba(0,212,255,.4);border-radius:14px;padding:30px;text-align:center;margin-top:26px}
+.final-box p{font-size:clamp(16px,2.3vw,19px);color:#e0f2fe;max-width:820px;margin:0 auto}
+
+/* ---------- Créditos ---------- */
+.credits-center{text-align:center}
+.author-card{max-width:520px;margin:26px auto;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:30px}
+.avatar{width:86px;height:86px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;
+  font-size:30px;font-weight:800;color:#04121c;background:linear-gradient(135deg,var(--cyan),var(--purple));
+  box-shadow:0 0 30px rgba(0,212,255,.4)}
+.latin{font-style:italic;color:#c084fc;font-size:clamp(17px,2.5vw,21px);margin-top:22px;letter-spacing:.5px}
+
+/* ---------- Footer ---------- */
+footer{border-top:1px solid var(--border);background:#080c16;padding:34px 20px;text-align:center;margin-top:40px}
+footer p{margin:6px 0;color:var(--muted);font-size:14px}
+footer .latin{margin-top:14px;font-size:15px}
+
+/* ---------- Botón subir ---------- */
+#toTop{position:fixed;bottom:22px;right:22px;width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(135deg,var(--cyan),#38bdf8);color:#04121c;border:none;cursor:pointer;
+  font-size:22px;font-weight:800;z-index:950;opacity:0;pointer-events:none;transform:translateY(16px);
+  transition:all .3s;box-shadow:0 8px 24px rgba(0,212,255,.4)}
+#toTop.show{opacity:1;pointer-events:auto;transform:none}
+#toTop:hover{transform:translateY(-3px)}
+
+button:focus-visible,.nav-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* ---------- Responsive ---------- */
+@media (max-width:900px){
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .arch-diagram{flex-direction:column;align-items:center}
+  .arch-node{width:100%;max-width:420px}
+  .arch-link{width:100%;max-width:420px;padding:8px 0}
+}
+@media (max-width:600px){
+  body{padding-top:70px}
+  .navbar{height:54px;padding:0 8px;gap:6px}
+  .brand span.txt{display:none}
+  .container{padding:24px 13px 50px}
+  .nav-btn{padding:8px 12px;font-size:13px}
+  .card{padding:18px 15px}
+  pre code{font-size:12px}
+  th,td{padding:10px 11px;font-size:13px}
+  .metrics{gap:10px}
+  .metric{padding:15px 8px}
+  .quote{padding:16px 16px 16px 48px}
+  .callout{padding-left:50px}
+  #toTop{bottom:16px;right:16px;width:48px;height:48px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- SVG SÍMBOLO DE PORTADA (compartido entre HOME y CRÉDITOS)    -->
+<!-- ============================================================ -->
+<svg style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<symbol id="cover-art" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0e1a"/><stop offset="0.5" stop-color="#0d1526"/><stop offset="1" stop-color="#0a0e1a"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#00d4ff"/><stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="scanGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#00d4ff" stop-opacity="0"/><stop offset="0.5" stop-color="#00d4ff" stop-opacity="0.07"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#00d4ff" stop-opacity="0.20"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPurple" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.16"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22c55e" stop-opacity="0.10"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="gridP" width="46" height="46" patternUnits="userSpaceOnUse">
+      <path d="M46 0H0V46" fill="none" stroke="#1e3a5f" stroke-opacity="0.22" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Fondo -->
+  <rect width="1600" height="900" fill="url(#bgGrad)"/>
+  <rect width="1600" height="900" fill="url(#gridP)"/>
+  <circle cx="800" cy="455" r="270" fill="url(#glowCyan)"/>
+  <circle cx="240" cy="455" r="200" fill="url(#glowGreen)"/>
+  <circle cx="1355" cy="445" r="230" fill="url(#glowPurple)"/>
+
+  <!-- Barra de escaneo -->
+  <rect x="-260" y="28" width="220" height="844" fill="url(#scanGrad)">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="1900 0" dur="9s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Marco HUD -->
+  <g stroke="#00d4ff" stroke-width="3" opacity="0.5" fill="none">
+    <path d="M28,64 V40 Q28,28 40,28 H64"/>
+    <path d="M1536,28 H1560 Q1572,28 1572,40 V64"/>
+    <path d="M1572,836 V860 Q1572,872 1560,872 H1536"/>
+    <path d="M64,872 H40 Q28,872 28,860 V836"/>
+  </g>
+
+  <!-- Título -->
+  <text x="800" y="88" text-anchor="middle" font-family="'Segoe UI',system-ui,sans-serif" font-size="58" font-weight="800" letter-spacing="6" fill="url(#titleGrad)">CHROME DEVTOOLS MCP</text>
+  <text x="800" y="128" text-anchor="middle" font-family="'Segoe UI',system-ui,sans-serif" font-size="19" letter-spacing="4" fill="#94a3b8">PYTHON · MCP · JSON-RPC 2.0 · CHROME DEVTOOLS PROTOCOL</text>
+  <rect x="700" y="143" width="200" height="3" rx="1.5" fill="url(#titleGrad)">
+    <animate attributeName="x" values="700;660;700" dur="6s" repeatCount="indefinite"/>
+    <animate attributeName="width" values="200;280;200" dur="6s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Chips superiores -->
+  <g>
+    <rect x="70" y="44" width="205" height="32" rx="16" fill="#0a0e1a" stroke="#22c55e" stroke-width="1.5"/>
+    <circle cx="94" cy="60" r="5" fill="#22c55e">
+      <animate attributeName="opacity" values="1;0.25;1" dur="1.6s" repeatCount="indefinite"/>
+    </circle>
+    <text x="112" y="66" font-family="'Segoe UI',sans-serif" font-size="14" font-weight="700" fill="#22c55e" letter-spacing="1">OFICIAL DE GOOGLE</text>
+  </g>
+  <g>
+    <rect x="1190" y="44" width="340" height="32" rx="16" fill="#0a0e1a" stroke="#1e3a5f" stroke-width="1.5"/>
+    <text x="1360" y="65" text-anchor="middle" font-family="Consolas,monospace" font-size="15" fill="#7dd3fc">npx -y chrome-devtools-mcp@latest</text>
+  </g>
+
+  <!-- ============ CANALES ============ -->
+  <!-- stdin (request) -->
+  <path d="M410,400 L610,400" stroke="#1e3a5f" stroke-width="2" stroke-dasharray="7 9" fill="none">
+    <animate attributeName="stroke-dashoffset" from="32" to="0" dur="1s" repeatCount="indefinite"/>
+  </path>
+  <text x="510" y="380" text-anchor="middle" font-family="Consolas,monospace" font-size="14" fill="#00d4ff" font-weight="700">stdin →</text>
+  <!-- stdout (response) -->
+  <path d="M610,460 L410,460" stroke="#1e3a5f" stroke-width="2" stroke-dasharray="7 9" fill="none">
+    <animate attributeName="stroke-dashoffset" from="32" to="0" dur="1s" repeatCount="indefinite"/>
+  </path>
+  <text x="510" y="492" text-anchor="middle" font-family="Consolas,monospace" font-size="14" fill="#22c55e" font-weight="700">← stdout</text>
+  <!-- CDP salida -->
+  <path d="M990,400 L1180,400" stroke="#1e3a5f" stroke-width="2" stroke-dasharray="7 9" fill="none">
+    <animate attributeName="stroke-dashoffset" from="32" to="0" dur="1s" repeatCount="indefinite"/>
+  </path>
+  <text x="1085" y="380" text-anchor="middle" font-family="Consolas,monospace" font-size="14" fill="#a855f7" font-weight="700">CDP →</text>
+  <!-- eventos vuelta -->
+  <path d="M1180,460 L990,460" stroke="#1e3a5f" stroke-width="2" stroke-dasharray="7 9" fill="none">
+    <animate attributeName="stroke-dashoffset" from="32" to="0" dur="1s" repeatCount="indefinite"/>
+  </path>
+  <text x="1085" y="492" text-anchor="middle" font-family="Consolas,monospace" font-size="14" fill="#f59e0b" font-weight="700">← eventos</text>
+
+  <!-- ============ PAQUETES JSON-RPC ============ -->
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#00d4ff" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="13" fill="#00d4ff">tools/list</text>
+    <animateMotion path="M410,400 L610,400" dur="2.4s" begin="0s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="0s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#00d4ff" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="13" fill="#00d4ff">tools/call</text>
+    <animateMotion path="M410,400 L610,400" dur="2.4s" begin="0.8s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="0.8s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#00d4ff" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="#00d4ff">navigate_page</text>
+    <animateMotion path="M410,400 L610,400" dur="2.4s" begin="1.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="1.6s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="13" fill="#22c55e">resultado</text>
+    <animateMotion path="M610,460 L410,460" dur="2.4s" begin="0.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="0.4s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="13" fill="#22c55e">screenshot</text>
+    <animateMotion path="M610,460 L410,460" dur="2.4s" begin="1.2s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="13" fill="#22c55e">OK ✓</text>
+    <animateMotion path="M610,460 L410,460" dur="2.4s" begin="2s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="2s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="#a855f7">Page.navigate</text>
+    <animateMotion path="M990,400 L1180,400" dur="2s" begin="0.2s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.2s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="#a855f7">DOM.enable</text>
+    <animateMotion path="M990,400 L1180,400" dur="2s" begin="0.9s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.9s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="#f59e0b">eventos</text>
+    <animateMotion path="M1180,460 L990,460" dur="2s" begin="0.55s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.55s" repeatCount="indefinite"/>
+  </g>
+  <g opacity="0">
+    <rect x="-58" y="-15" width="116" height="30" rx="8" fill="#0a0e1a" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="#f59e0b">response</text>
+    <animateMotion path="M1180,460 L990,460" dur="2s" begin="1.25s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="1.25s" repeatCount="indefinite"/>
+  </g>
+
+  <!-- ============ CLIENTE PYTHON ============ -->
+  <rect x="70" y="298" width="216" height="28" rx="14" fill="#0a0e1a" stroke="#00d4ff" stroke-width="1.5"/>
+  <text x="178" y="317" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="13" font-weight="700" fill="#00d4ff" letter-spacing="1.5">PYTHON · CLIENTE MCP</text>
+  <rect x="70" y="330" width="340" height="250" rx="16" fill="#0f172a" stroke="#1e3a5f" stroke-width="2"/>
+  <circle cx="98" cy="356" r="6" fill="#ef4444"/>
+  <circle cx="120" cy="356" r="6" fill="#f59e0b"/>
+  <circle cx="142" cy="356" r="6" fill="#22c55e"/>
+  <text x="166" y="361" font-family="Consolas,monospace" font-size="15" fill="#64748b">cliente_mcp.py</text>
+  <line x1="70" y1="376" x2="410" y2="376" stroke="#1e3a5f" stroke-width="1.5"/>
+  <text x="98" y="404" font-family="Consolas,monospace" font-size="15" fill="#64748b">$</text>
+  <rect x="118" y="392" height="12" rx="6" width="0" fill="#00d4ff" opacity="0.9">
+    <animate attributeName="width" values="0;205;205;0" keyTimes="0;0.15;0.95;1" dur="9s" begin="0s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="118" y="416" height="12" rx="6" width="0" fill="#a855f7" opacity="0.9">
+    <animate attributeName="width" values="0;150;150;0" keyTimes="0;0.15;0.95;1" dur="9s" begin="0.8s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="118" y="440" height="12" rx="6" width="0" fill="#22c55e" opacity="0.9">
+    <animate attributeName="width" values="0;225;225;0" keyTimes="0;0.15;0.95;1" dur="9s" begin="1.6s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="118" y="464" height="12" rx="6" width="0" fill="#f59e0b" opacity="0.9">
+    <animate attributeName="width" values="0;175;175;0" keyTimes="0;0.15;0.95;1" dur="9s" begin="2.4s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="98" y="492" width="11" height="17" fill="#00d4ff">
+    <animate attributeName="opacity" values="1;0" dur="1s" calcMode="discrete" repeatCount="indefinite"/>
+  </rect>
+  <text x="98" y="545" font-family="Consolas,monospace" font-size="14" fill="#7dd3fc">session.call_tool("click", {...})</text>
+  <text x="240" y="612" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="15" letter-spacing="2" fill="#7dd3fc" font-weight="700">ClientSession · asyncio</text>
+
+  <!-- ============ SERVIDOR MCP ============ -->
+  <rect x="690" y="266" width="220" height="28" rx="14" fill="#0a0e1a" stroke="#00d4ff" stroke-width="1.5"/>
+  <text x="800" y="285" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="13" font-weight="700" fill="#00d4ff" letter-spacing="1.5">JSON-RPC 2.0 · stdio</text>
+  <rect x="610" y="300" width="380" height="310" rx="18" fill="#0f172a" stroke="#00d4ff" stroke-width="2"/>
+  <circle cx="800" cy="400" r="72" fill="none" stroke="#00d4ff" stroke-width="1.5" stroke-dasharray="4 11" opacity="0.75">
+    <animateTransform attributeName="transform" type="rotate" from="0 800 400" to="360 800 400" dur="14s" repeatCount="indefinite"/>
+  </circle>
+  <path d="M800,350 L843,375 L843,425 L800,450 L757,425 L757,375 Z" fill="#0a0e1a" stroke="#22c55e" stroke-width="3"/>
+  <text x="800" y="410" text-anchor="middle" font-family="Consolas,monospace" font-size="25" font-weight="800" fill="#22c55e">npx</text>
+  <text x="800" y="500" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="23" font-weight="800" fill="#e2e8f0">chrome-devtools-mcp</text>
+  <text x="800" y="530" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="13" letter-spacing="2" fill="#94a3b8">SERVIDOR OFICIAL · GOOGLE / CHROME</text>
+  <rect x="737" y="550" width="126" height="28" rx="14" fill="#0a0e1a" stroke="#22c55e" stroke-width="1.5"/>
+  <circle cx="758" cy="564" r="5" fill="#22c55e">
+    <animate attributeName="opacity" values="1;0.2;1" dur="1.4s" repeatCount="indefinite"/>
+  </circle>
+  <text x="772" y="569" font-family="Consolas,monospace" font-size="13" font-weight="700" fill="#22c55e">ONLINE</text>
+
+  <!-- Conector servidor → tools -->
+  <path d="M800,610 L800,668" stroke="#1e3a5f" stroke-width="2" stroke-dasharray="4 7" fill="none">
+    <animate attributeName="stroke-dashoffset" from="22" to="0" dur="0.9s" repeatCount="indefinite"/>
+  </path>
+  <circle r="5" fill="#00d4ff" opacity="0.9">
+    <animateMotion path="M800,610 L800,668" dur="1.6s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- ============ NAVEGADOR CHROME ============ -->
+  <rect x="1250" y="246" width="210" height="28" rx="14" fill="#0a0e1a" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="1355" y="265" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="13" font-weight="700" fill="#a855f7" letter-spacing="1.5">CHROME REAL · CDP</text>
+  <rect x="1180" y="280" width="350" height="330" rx="16" fill="#0f172a" stroke="#1e3a5f" stroke-width="2"/>
+  <path d="M1180,296 Q1180,280 1196,280 H1514 Q1530,280 1530,296 V322 H1180 Z" fill="#0d1424"/>
+  <circle cx="1206" cy="301" r="5.5" fill="#ef4444"/>
+  <circle cx="1226" cy="301" r="5.5" fill="#f59e0b"/>
+  <circle cx="1246" cy="301" r="5.5" fill="#22c55e"/>
+  <rect x="1268" y="288" width="244" height="26" rx="13" fill="#0a0e1a" stroke="#1e3a5f"/>
+  <circle cx="1286" cy="301" r="4" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+  <text x="1300" y="306" font-family="Consolas,monospace" font-size="13" fill="#94a3b8">https://example.com</text>
+
+  <!-- Árbol DOM -->
+  <g stroke="#1e3a5f" stroke-width="2">
+    <line x1="1240" y1="372" x2="1215" y2="418"/>
+    <line x1="1240" y1="372" x2="1265" y2="418"/>
+    <line x1="1215" y1="430" x2="1202" y2="466"/>
+    <line x1="1215" y1="430" x2="1230" y2="466"/>
+    <line x1="1265" y1="430" x2="1252" y2="466"/>
+    <line x1="1265" y1="430" x2="1280" y2="466"/>
+  </g>
+  <circle cx="1240" cy="368" r="9" fill="#00d4ff">
+    <animate attributeName="r" values="8;11;8" dur="3s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="1215" cy="424" r="6" fill="#a855f7">
+    <animate attributeName="r" values="5;8;5" dur="3s" begin="0.5s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="1265" cy="424" r="6" fill="#a855f7">
+    <animate attributeName="r" values="5;8;5" dur="3s" begin="1s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="1202" cy="470" r="4.5" fill="#22c55e"><animate attributeName="opacity" values="0.4;1;0.4" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle>
+  <circle cx="1230" cy="470" r="4.5" fill="#22c55e"><animate attributeName="opacity" values="0.4;1;0.4" dur="2.4s" begin="0.6s" repeatCount="indefinite"/></circle>
+  <circle cx="1252" cy="470" r="4.5" fill="#22c55e"><animate attributeName="opacity" values="0.4;1;0.4" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle>
+  <circle cx="1280" cy="470" r="4.5" fill="#22c55e"><animate attributeName="opacity" values="0.4;1;0.4" dur="2.4s" begin="1.8s" repeatCount="indefinite"/></circle>
+  <text x="1240" y="500" text-anchor="middle" font-family="Consolas,monospace" font-size="14" fill="#00d4ff">&lt;DOM&gt;</text>
+
+  <!-- Consola -->
+  <rect x="1310" y="358" width="0" height="10" rx="5" fill="#22c55e">
+    <animate attributeName="width" values="0;185;185;0" keyTimes="0;0.15;0.9;1" dur="6s" begin="0s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="1310" y="380" width="0" height="10" rx="5" fill="#f59e0b">
+    <animate attributeName="width" values="0;150;150;0" keyTimes="0;0.15;0.9;1" dur="6s" begin="0.5s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="1310" y="402" width="0" height="10" rx="5" fill="#ef4444">
+    <animate attributeName="width" values="0;120;120;0" keyTimes="0;0.15;0.9;1" dur="6s" begin="1s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="1310" y="424" width="0" height="10" rx="5" fill="#00d4ff">
+    <animate attributeName="width" values="0;170;170;0" keyTimes="0;0.15;0.9;1" dur="6s" begin="1.5s" repeatCount="indefinite"/>
+  </rect>
+  <text x="1310" y="458" font-family="Consolas,monospace" font-size="12" fill="#64748b">list_console_messages</text>
+
+  <!-- Red -->
+  <rect x="1210" y="524" width="0" height="9" rx="4.5" fill="#a855f7">
+    <animate attributeName="width" values="0;300;300;0" keyTimes="0;0.2;0.9;1" dur="5s" begin="0s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="1210" y="543" width="0" height="9" rx="4.5" fill="#00d4ff">
+    <animate attributeName="width" values="0;220;220;0" keyTimes="0;0.2;0.9;1" dur="5s" begin="0.6s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="1210" y="562" width="0" height="9" rx="4.5" fill="#22c55e">
+    <animate attributeName="width" values="0;260;260;0" keyTimes="0;0.2;0.9;1" dur="5s" begin="1.2s" repeatCount="indefinite"/>
+  </rect>
+  <text x="1210" y="594" font-family="Consolas,monospace" font-size="12" fill="#64748b">list_network_requests</text>
+  <text x="1355" y="642" text-anchor="middle" font-family="'Segoe UI',sans-serif" font-size="15" letter-spacing="2" fill="#a855f7" font-weight="700">NAVEGACIÓN · DOM · CONSOLA · RED</text>
+
+  <!-- ============ TOOLS MCP ============ -->
+  <g font-family="Consolas,monospace">
+    <!-- Fila 1 -->
+    <g>
+      <rect x="90" y="676" width="390" height="48" rx="24" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5">
+        <animate attributeName="stroke" values="#1e3a5f;#00d4ff;#00d4ff;#1e3a5f" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="0s" repeatCount="indefinite"/>
+      </rect>
+      <circle cx="122" cy="700" r="8" fill="#00d4ff"><animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="0s" repeatCount="indefinite"/></circle>
+      <text x="146" y="706" font-size="17" fill="#cbd5e1">navigate_page</text>
+      <text x="452" y="706" font-size="13" fill="#334155" text-anchor="end">01</text>
+    </g>
+    <g>
+      <rect x="605" y="676" width="390" height="48" rx="24" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5">
+        <animate attributeName="stroke" values="#1e3a5f;#00d4ff;#00d4ff;#1e3a5f" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="2s" repeatCount="indefinite"/>
+      </rect>
+      <circle cx="637" cy="700" r="8" fill="#00d4ff"><animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="2s" repeatCount="indefinite"/></circle>
+      <text x="661" y="706" font-size="17" fill="#cbd5e1">click</text>
+      <text x="967" y="706" font-size="13" fill="#334155" text-anchor="end">02</text>
+    </g>
+    <g>
+      <rect x="1120" y="676" width="390" height="48" rx="24" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5">
+        <animate attributeName="stroke" values="#1e3a5f;#00d4ff;#00d4ff;#1e3a5f" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="4s" repeatCount="indefinite"/>
+      </rect>
+      <circle cx="1152" cy="700" r="8" fill="#00d4ff"><animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="4s" repeatCount="indefinite"/></circle>
+      <text x="1176" y="706" font-size="17" fill="#cbd5e1">take_screenshot</text>
+      <text x="1482" y="706" font-size="13" fill="#334155" text-anchor="end">03</text>
+    </g>
+    <!-- Fila 2 -->
+    <g>
+      <rect x="90" y="744" width="390" height="48" rx="24" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5">
+        <animate attributeName="stroke" values="#1e3a5f;#a855f7;#a855f7;#1e3a5f" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="6s" repeatCount="indefinite"/>
+      </rect>
+      <circle cx="122" cy="768" r="8" fill="#a855f7"><animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="6s" repeatCount="indefinite"/></circle>
+      <text x="146" y="774" font-size="17" fill="#cbd5e1">evaluate_script</text>
+      <text x="452" y="774" font-size="13" fill="#334155" text-anchor="end">04</text>
+    </g>
+    <g>
+      <rect x="605" y="744" width="390" height="48" rx="24" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5">
+        <animate attributeName="stroke" values="#1e3a5f;#a855f7;#a855f7;#1e3a5f" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="8s" repeatCount="indefinite"/>
+      </rect>
+      <circle cx="637" cy="768" r="8" fill="#a855f7"><animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="8s" repeatCount="indefinite"/></circle>
+      <text x="661" y="774" font-size="17" fill="#cbd5e1">list_console_messages</text>
+      <text x="967" y="774" font-size="13" fill="#334155" text-anchor="end">05</text>
+    </g>
+    <g>
+      <rect x="1120" y="744" width="390" height="48" rx="24" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5">
+        <animate attributeName="stroke" values="#1e3a5f;#a855f7;#a855f7;#1e3a5f" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="10s" repeatCount="indefinite"/>
+      </rect>
+      <circle cx="1152" cy="768" r="8" fill="#a855f7"><animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.04;0.13;0.2" dur="12s" begin="10s" repeatCount="indefinite"/></circle>
+      <text x="1176" y="774" font-size="17" fill="#cbd5e1">list_network_requests</text>
+      <text x="1482" y="774" font-size="13" fill="#334155" text-anchor="end">06</text>
+    </g>
+  </g>
+
+  <!-- HUD inferior -->
+  <text x="70" y="862" font-family="'Segoe UI',sans-serif" font-size="15" fill="#475569">Model Context Protocol · estándar abierto · puente entre Python y Chrome</text>
+  <text x="1530" y="862" text-anchor="end" font-family="Consolas,monospace" font-size="14" fill="#475569">27/08/2026 · 17:35:18</text>
+</symbol>
+</svg>
+
+<div id="progressBar" role="presentation"></div>
+
+<!-- ============ NAVBAR ============ -->
+<nav class="navbar" aria-label="Navegación principal">
+  <div class="brand"><span class="dot"></span><span class="txt">⚙ DevTools&nbsp;MCP</span></div>
+  <div class="nav-scroll">
+    <button class="nav-btn active" data-target="home">🏠 Home</button>
+    <button class="nav-btn" data-target="intro">📘 Introducción</button>
+    <button class="nav-btn" data-target="requisitos">🧰 Requisitos</button>
+    <button class="nav-btn" data-target="arquitectura">🏗️ Arquitectura</button>
+    <button class="nav-btn" data-target="ejemplos">💻 Ejemplos</button>
+    <button class="nav-btn" data-target="practicas">✅ Buenas Prácticas</button>
+    <button class="nav-btn credits-btn" data-target="creditos">⭐ Créditos</button>
+  </div>
+</nav>
+
+<main>
+<!-- ============================================================ -->
+<!-- HOME                                                          -->
+<!-- ============================================================ -->
+<section id="home" class="view active">
+  <div class="container">
+    <div class="cover-wrap">
+      <svg class="cover" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img"
+           aria-label="Animación del flujo MCP: cliente Python comunicándose por stdio y JSON-RPC 2.0 con el servidor chrome-devtools-mcp, que controla un navegador Chrome real mediante CDP">
+        <use href="#cover-art" xlink:href="#cover-art"></use>
+      </svg>
+    </div>
+
+    <div class="home-head">
+      <span class="badge">⚙ Tutorial técnico completo · De cero a nivel profesional</span>
+      <h1>Chrome DevTools MCP</h1>
+      <p class="subtitle">Integración y uso del servidor oficial de Google con Python</p>
+      <p class="desc">Domina el <b>Model Context Protocol</b> y controla un navegador Chrome real desde tus scripts de Python: navegación, DOM, consola, red, rendimiento y capturas de pantalla, a través de un estándar abierto mantenido por el equipo de Google/Chrome.</p>
+
+      <blockquote class="quote">
+        “Si no puedes explicarlo de forma sencilla, es que no lo entiendes lo suficientemente bien.”
+        <small>— Cita destacada del tutorial</small>
+      </blockquote>
+
+      <div class="metrics">
+        <div class="metric"><span class="num">6</span><span class="lbl">Ejemplos prácticos en Python</span></div>
+        <div class="metric"><span class="num">6+</span><span class="lbl">Tools MCP normalizadas</span></div>
+        <div class="metric"><span class="num">100%</span><span class="lbl">Estándar abierto (MCP + CDP)</span></div>
+        <div class="metric"><span class="num">0</span><span class="lbl">Instalaciones globales necesarias</span></div>
+      </div>
+
+      <div class="meta-chips">
+        <span class="chip">📅 Fecha: <b>27/08/2026</b></span>
+        <span class="chip">🕔 Hora: <b>17:35:18</b></span>
+        <span class="chip">👨‍💻 Autor: <b>Rubén Sbarsky</b></span>
+        <span class="chip">🐍 <b>Python 3.10+</b> · Node.js <b>v20+</b></span>
+      </div>
+
+      <div class="cta-row">
+        <button class="btn btn-primary" data-target="intro">🚀 Comenzar el tutorial</button>
+        <button class="btn btn-ghost" data-target="creditos">⭐ Ver créditos</button>
+      </div>
+
+      <div class="toc">
+        <h3>📑 Índice del tutorial</h3>
+        <div class="toc-grid">
+          <button class="toc-item" data-target="intro"><span class="n">1</span> Introducción — qué es Chrome DevTools MCP</button>
+          <button class="toc-item" data-target="requisitos"><span class="n">2</span> Requisitos previos e instalación</button>
+          <button class="toc-item" data-target="arquitectura"><span class="n">3</span> Arquitectura cliente-servidor (conceptos core)</button>
+          <button class="toc-item" data-target="ejemplos"><span class="n">4</span> Ejemplos prácticos en Python</button>
+          <button class="toc-item" data-target="practicas"><span class="n">5</span> Cierre y buenas prácticas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- INTRODUCCIÓN                                                  -->
+<!-- ============================================================ -->
+<section id="intro" class="view">
+  <div class="container">
+    <h2 class="sec"><span class="ico">📘</span> 1 · Introducción</h2>
+    <p class="lead"><b>Chrome DevTools MCP</b> es un servidor oficial mantenido por el equipo de Google/Chrome que implementa el <b>Model Context Protocol (MCP)</b>, un estándar abierto diseñado para conectar modelos de lenguaje (LLMs) y scripts de automatización con herramientas externas de forma estructurada y predecible.</p>
+
+    <p>En términos prácticos, Chrome DevTools MCP actúa como un <b>puente estándar</b> entre:</p>
+    <div class="grid2">
+      <div class="card" style="border-color:rgba(0,212,255,.45)">
+        <h4>🐍 Un script de Python</h4>
+        <p class="muted" style="margin:0">(o cualquier cliente MCP, incluyendo asistentes de IA como Claude).</p>
+      </div>
+      <div class="card" style="border-color:rgba(168,85,247,.5)">
+        <h4>🌐 El motor real de Chrome</h4>
+        <p class="muted" style="margin:0">Con acceso directo a las capacidades del protocolo Chrome DevTools (CDP): navegación, DOM, consola, red, rendimiento, etc.</p>
+      </div>
+    </div>
+
+    <p>En lugar de que cada desarrollador tenga que escribir su propia capa de integración con Puppeteer, Playwright o el protocolo CDP crudo, el servidor expone un conjunto de <b>herramientas (tools) ya normalizadas</b> —como <code class="inline">navigate_page</code>, <code class="inline">click</code>, <code class="inline">evaluate_script</code>, <code class="inline">take_screenshot</code> o <code class="inline">list_network_requests</code>— que cualquier cliente MCP puede descubrir e invocar de manera uniforme, sin conocer los detalles internos del navegador.</p>
+
+    <h3>🧩 ¿Por qué es superior al scraping o testing tradicional?</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Aspecto</th><th>Scraping / Testing tradicional</th><th>Chrome DevTools MCP</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Integración</td><td>Cada proyecto reinventa su capa de control del navegador</td><td>Protocolo estandarizado, reutilizable entre proyectos y lenguajes</td></tr>
+          <tr><td>Consumo por IA</td><td>Requiere “traducir” acciones del LLM a código específico</td><td>El LLM puede invocar las tools directamente, con esquemas tipados</td></tr>
+          <tr><td>Mantenimiento</td><td>Depende de scripts de Puppeteer/Selenium hechos a medida</td><td>Mantenido oficialmente por Google, actualizado junto a Chrome</td></tr>
+          <tr><td>Observabilidad</td><td>Hay que instrumentar manualmente consola y red</td><td><code class="inline">list_console_messages</code> y <code class="inline">list_network_requests</code> ya vienen integradas</td></tr>
+          <tr><td>Instalación</td><td>Requiere gestionar versiones de drivers y navegadores</td><td><code class="inline">npx</code> descarga y ejecuta la versión más reciente al vuelo</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout co-ejemplo">
+      <span class="co-title">En resumen</span>
+      Chrome DevTools MCP <b>no reemplaza</b> a Puppeteer o Playwright como motores de bajo nivel (de hecho, internamente puede apoyarse en tecnologías similares), sino que ofrece una <b>capa de interoperabilidad estándar</b> pensada para que agentes de IA y scripts de automatización controlen Chrome de forma segura, predecible y sin fricción.
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- REQUISITOS                                                    -->
+<!-- ============================================================ -->
+<section id="requisitos" class="view">
+  <div class="container">
+    <h2 class="sec"><span class="ico">🧰</span> 2 · Requisitos previos e instalación</h2>
+    <p class="lead">Antes de escribir cualquier línea de código, necesitas tener disponibles las siguientes herramientas.</p>
+
+    <div class="grid2">
+      <div class="card req-card">
+        <span class="req-num">2.1</span>
+        <h4 style="margin-top:0">🟢 Node.js y npm</h4>
+        <ul class="clean">
+          <li>Node.js <b>v20 o superior</b> (recomendado).</li>
+          <li><code class="inline">npm</code> se instala automáticamente junto con Node.js.</li>
+          <li>Verifica tu instalación con:</li>
+        </ul>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>terminal</span><button class="copy-btn">⧉ Copiar</button></div>
+          <pre class="terminal"><code>$ node -v
+$ npm -v</code></pre>
+        </div>
+      </div>
+
+      <div class="card req-card">
+        <span class="req-num">2.2</span>
+        <h4 style="margin-top:0">🐍 Python 3.10+</h4>
+        <p>Necesitas una versión moderna de Python compatible con <code class="inline">asyncio</code> y sintaxis de tipado moderna:</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>terminal</span><button class="copy-btn">⧉ Copiar</button></div>
+          <pre class="terminal"><code>$ python3 --version</code></pre>
+        </div>
+      </div>
+
+      <div class="card req-card">
+        <span class="req-num">2.3</span>
+        <h4 style="margin-top:0">📦 Librería cliente de Python para MCP</h4>
+        <p>El SDK oficial de Anthropic para MCP se instala vía <code class="inline">pip</code>:</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>terminal</span><button class="copy-btn">⧉ Copiar</button></div>
+          <pre class="terminal"><code>$ pip install mcp</code></pre>
+        </div>
+        <p>Esto te da acceso a <code class="inline">ClientSession</code>, <code class="inline">StdioServerParameters</code> y <code class="inline">stdio_client</code>, que son las piezas que usaremos en todos los ejemplos de este tutorial.</p>
+      </div>
+
+      <div class="card req-card">
+        <span class="req-num">2.4</span>
+        <h4 style="margin-top:0">🚀 Nota importante: no hace falta instalación global</h4>
+        <p>A diferencia de otras herramientas de automatización, <b>no necesitas instalar Chrome DevTools MCP de forma global ni pesada</b>. El servidor se ejecuta bajo demanda mediante:</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>terminal</span><button class="copy-btn">⧉ Copiar</button></div>
+          <pre class="terminal"><code>$ npx -y chrome-devtools-mcp@latest</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout co-info">
+      <span class="co-title">Info · cómo funciona npx</span>
+      <code class="inline">npx</code> descarga (o reutiliza desde caché) la última versión publicada del paquete y la ejecuta como un proceso independiente. El flag <code class="inline">-y</code> evita que npm te pida confirmación interactiva. Esto significa que:
+      <ul class="check clean" style="margin-top:10px">
+        <li>No hay binarios globales que mantener actualizados manualmente.</li>
+        <li>Cada ejecución puede usar automáticamente la versión más reciente (<code class="inline">@latest</code>).</li>
+        <li>El propio SDK de Python es quien lanza este proceso por ti, como veremos en la siguiente sección.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- ARQUITECTURA                                                  -->
+<!-- ============================================================ -->
+<section id="arquitectura" class="view">
+  <div class="container">
+    <h2 class="sec"><span class="ico">🏗️</span> 3 · Arquitectura cliente-servidor (conceptos core)</h2>
+    <p class="lead">MCP sigue una arquitectura cliente-servidor clásica, pero con un canal de transporte particular pensado para procesos locales: <b>stdio</b> (entrada/salida estándar).</p>
+
+    <h3>3.1 · El flujo general</h3>
+    <div class="steps">
+      <div class="step"><div class="step-rail"><span class="step-num">1</span><span class="step-line"></span></div>
+        <div class="step-body"><b>Tu script de Python actúa como cliente MCP.</b></div></div>
+      <div class="step"><div class="step-rail"><span class="step-num">2</span><span class="step-line"></span></div>
+        <div class="step-body"><b>El cliente lanza el servidor</b><p><code class="inline">npx -y chrome-devtools-mcp@latest</code> como un subproceso, en lugar de conectarse a una URL remota.</p></div></div>
+      <div class="step"><div class="step-rail"><span class="step-num">3</span><span class="step-line"></span></div>
+        <div class="step-body"><b>La comunicación ocurre a través de los flujos estándar del sistema operativo:</b><p>lo que el cliente escribe en <code class="inline">stdin</code> del proceso, el servidor lo lee, y lo que el servidor escribe en <code class="inline">stdout</code>, el cliente lo lee como respuesta.</p></div></div>
+      <div class="step"><div class="step-rail"><span class="step-num">4</span></div>
+        <div class="step-body"><b>Todos los mensajes intercambiados siguen el formato JSON-RPC 2.0</b><p>el mismo estándar que usa el propio protocolo Chrome DevTools internamente.</p></div></div>
+    </div>
+
+    <div class="arch-diagram">
+      <div class="arch-node client">
+        <div class="big">🐍</div>
+        <h4>Script Python</h4>
+        <small>(Cliente MCP)</small>
+        <small><code class="inline">ClientSession</code></small>
+      </div>
+      <div class="arch-link">
+        <div class="flow rq">─── stdin ▶ ───</div>
+        <div class="lbl">JSON-RPC 2.0</div>
+        <div class="flow rs">◀ ─── stdout ───</div>
+      </div>
+      <div class="arch-node server">
+        <div class="big">⬢</div>
+        <h4>Proceso Node.js</h4>
+        <small>chrome-devtools-mcp</small>
+        <small>(controla Chrome real)</small>
+      </div>
+    </div>
+
+    <details class="card" style="cursor:pointer">
+      <summary style="cursor:pointer;font-weight:700;color:var(--cyan);list-style:none">▸ Ver el diagrama original del documento (ASCII)</summary>
+      <pre class="ascii"><code>┌───────────────────┐        stdin/stdout        ┌──────────────────────────┐
+│   Script Python    │ ───────────────────────▶  │  Proceso Node.js          │
+│  (Cliente MCP)      │ ◀───────────────────────  │  chrome-devtools-mcp      │
+│  ClientSession      │        JSON-RPC 2.0        │  (controla Chrome real)  │
+└───────────────────┘                             └──────────────────────────┘</code></pre>
+    </details>
+
+    <h3>3.2 · Ciclo de vida de una sesión</h3>
+    <p>Toda sesión MCP sigue <b>siempre el mismo ciclo</b>, sin importar cuántas herramientas invoques después. Pulsa cada paso para desplegarlo:</p>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">1️⃣</span><span class="acc-title">Lanzamiento del proceso<small>StdioServerParameters</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Se definen <code class="inline">command</code> y <code class="inline">args</code> mediante <code class="inline">StdioServerParameters</code>.</div></div></div>
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">2️⃣</span><span class="acc-title">Apertura del transporte<small>stdio_client(server_params)</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner"><code class="inline">stdio_client(server_params)</code> abre los descriptores <code class="inline">read</code>/<code class="inline">write</code> que representan el canal <code class="inline">stdio</code>.</div></div></div>
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">3️⃣</span><span class="acc-title">Creación de la sesión<small>ClientSession(read, write)</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner"><code class="inline">ClientSession(read, write)</code> envuelve ese transporte con la lógica del protocolo MCP.</div></div></div>
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">4️⃣</span><span class="acc-title">Handshake<small>await session.initialize()</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner"><code class="inline">await session.initialize()</code> realiza el intercambio inicial donde cliente y servidor negocian capacidades (qué tools existen, qué versión de protocolo se usa, etc.).</div></div></div>
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">5️⃣</span><span class="acc-title">Invocación de herramientas<small>await session.call_tool(nombre, argumentos)</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner"><code class="inline">await session.call_tool(nombre, argumentos)</code> para cada acción que quieras ejecutar sobre Chrome.</div></div></div>
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">6️⃣</span><span class="acc-title">Cierre<small>fin de los bloques async with</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Al salir de los bloques <code class="inline">async with</code>, el transporte se cierra y el proceso de Node.js termina automáticamente.</div></div></div>
+
+    <h3>3.3 · ¿Por qué <code class="inline">stdio</code> y no HTTP?</h3>
+    <div class="callout co-info">
+      <span class="co-title">Info · transporte local</span>
+      Para un caso de uso local —un script en tu máquina controlando tu propio Chrome— <b>stdio es más simple y seguro</b> que levantar un servidor HTTP:
+      <ul class="clean" style="margin-top:10px">
+        <li>No hay puertos que abrir ni gestionar.</li>
+        <li>El proceso hijo muere automáticamente si el proceso padre (tu script) termina.</li>
+        <li>No hay superficie de red expuesta: todo ocurre dentro de la misma máquina, entre procesos padre-hijo.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- EJEMPLOS                                                      -->
+<!-- ============================================================ -->
+<section id="ejemplos" class="view">
+  <div class="container">
+    <h2 class="sec"><span class="ico">💻</span> 4 · Ejemplos prácticos en Python</h2>
+    <p class="lead">Todos los ejemplos de esta sección parten de la <b>misma base de conexión multiplataforma</b>. La mostramos una vez aquí como referencia, y luego cada ejemplo se centra en las llamadas a <code class="inline">session.call_tool(...)</code> específicas.</p>
+
+    <div class="tabs" id="mainTabs">
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="tab-base">📐 Plantilla base</button>
+        <button class="tab-btn" data-tab="tab-e1">1 · Descubrir tools</button>
+        <button class="tab-btn" data-tab="tab-e2">2 · Screenshot</button>
+        <button class="tab-btn" data-tab="tab-e3">3 · Click + consola</button>
+        <button class="tab-btn" data-tab="tab-e4">4 · evaluate_script</button>
+        <button class="tab-btn" data-tab="tab-e5">5 · Red</button>
+        <button class="tab-btn" data-tab="tab-e6">6 · Integrador</button>
+      </div>
+
+      <!-- TAB BASE -->
+      <div class="tab-panel active" id="tab-base">
+        <h3>4.0 · Plantilla base de conexión (reutilizada en todos los ejemplos)</h3>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>base_conexion.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    """Configuración de comando compatible multiplataforma."""
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def main():
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            # [AQUÍ SE LLAMAN LAS HERRAMIENTAS USANDO session.call_tool()]
+            pass
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-info"><span class="co-title">Info</span>A partir de aquí, cada ejemplo reemplaza el bloque <code class="inline"># [AQUÍ SE LLAMAN LAS HERRAMIENTAS...]</code> por código funcional concreto.</div>
+        <div class="pager"><span></span><button data-goto-tab="tab-e1">Ejemplo 1: descubrir tools →</button></div>
+      </div>
+
+      <!-- TAB E1 -->
+      <div class="tab-panel" id="tab-e1">
+        <h3>4.1 · Ejemplo 1 — Navegar a una URL y descubrir las tools disponibles</h3>
+        <p>Antes de invocar herramientas a ciegas, es buena práctica listarlas. Este primer ejemplo navega a una página y muestra qué tools expone el servidor.</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>ejemplo_1_list_tools.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def main():
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+
+            # 1. Descubrir qué herramientas expone el servidor
+            tools_response = await session.list_tools()
+            print("Herramientas disponibles:")
+            for tool in tools_response.tools:
+                print(f"  - {tool.name}: {tool.description}")
+
+            # 2. Navegar a una URL real
+            result = await session.call_tool(
+                "navigate_page",
+                {"url": "https://example.com"},
+            )
+            print("\nResultado de navigate_page:")
+            print(result.content)
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-ejemplo"><span class="co-title">Qué aprender aquí</span><code class="inline">session.list_tools()</code> es tu punto de partida en cualquier proyecto nuevo: te permite validar en tiempo de ejecución qué acciones soporta la versión del servidor que <code class="inline">npx</code> descargó, sin depender de documentación desactualizada.</div>
+        <div class="pager"><button data-goto-tab="tab-base">← Plantilla base</button><button data-goto-tab="tab-e2">Ejemplo 2: captura de pantalla →</button></div>
+      </div>
+
+      <!-- TAB E2 -->
+      <div class="tab-panel" id="tab-e2">
+        <h3>4.2 · Ejemplo 2 — Captura de pantalla de una página</h3>
+        <p>Uno de los usos más directos: navegar y capturar visualmente el resultado, útil para reportes automatizados, QA visual o debugging remoto.</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>ejemplo_2_screenshot.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import base64
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def main():
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+
+            # Navegamos primero a la página que queremos capturar
+            await session.call_tool(
+                "navigate_page",
+                {"url": "https://example.com"},
+            )
+
+            # Tomamos la captura de pantalla
+            screenshot_result = await session.call_tool(
+                "take_screenshot",
+                {"fullPage": True},
+            )
+
+            # Las tools de imagen suelen devolver contenido en base64
+            for item in screenshot_result.content:
+                if hasattr(item, "data"):
+                    image_bytes = base64.b64decode(item.data)
+                    with open("captura_example_com.png", "wb") as f:
+                        f.write(image_bytes)
+                    print("Captura guardada como captura_example_com.png")
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-ejemplo"><span class="co-title">Qué aprender aquí</span>Las tools que devuelven binarios (imágenes) lo hacen codificadas en <b>base64</b> dentro de <code class="inline">result.content</code>. Siempre conviene inspeccionar el tipo de contenido antes de decodificar.</div>
+        <div class="pager"><button data-goto-tab="tab-e1">← Ejemplo 1</button><button data-goto-tab="tab-e3">Ejemplo 3: click + consola →</button></div>
+      </div>
+
+      <!-- TAB E3 -->
+      <div class="tab-panel" id="tab-e3">
+        <h3>4.3 · Ejemplo 3 — Interactuar con la página (<code class="inline">click</code>) y leer la consola</h3>
+        <p>Este ejemplo simula una interacción de usuario real (un clic) y luego audita los mensajes que aparecieron en la consola del navegador, algo esencial para detectar errores de JavaScript.</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>ejemplo_3_click_consola.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def main():
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            await session.call_tool(
+                "navigate_page",
+                {"url": "https://example.com"},
+            )
+
+            # Hacemos clic en un elemento identificado por selector CSS
+            await session.call_tool(
+                "click",
+                {"selector": "a"},
+            )
+
+            # Revisamos qué se registró en la consola del navegador
+            console_result = await session.call_tool(
+                "list_console_messages",
+                {},
+            )
+            print("Mensajes de consola detectados:")
+            for item in console_result.content:
+                print(f"  - {item}")
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-ejemplo"><span class="co-title">Qué aprender aquí</span>Combinar <code class="inline">click</code> con <code class="inline">list_console_messages</code> es un patrón habitual en testing automatizado: ejecutas una acción de usuario y verificas inmediatamente si generó errores o warnings en el navegador.</div>
+        <div class="pager"><button data-goto-tab="tab-e2">← Ejemplo 2</button><button data-goto-tab="tab-e4">Ejemplo 4: evaluate_script →</button></div>
+      </div>
+
+      <!-- TAB E4 -->
+      <div class="tab-panel" id="tab-e4">
+        <h3>4.4 · Ejemplo 4 — Ejecutar JavaScript con <code class="inline">evaluate_script</code> para extraer datos</h3>
+        <p><code class="inline">evaluate_script</code> te permite ejecutar JavaScript arbitrario dentro del contexto de la página, muy útil para extraer datos que no están disponibles como herramientas de alto nivel.</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>ejemplo_4_evaluate_script.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def main():
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            await session.call_tool(
+                "navigate_page",
+                {"url": "https://example.com"},
+            )
+
+            # Ejecutamos JS para extraer el título y todos los enlaces de la página
+            script = """
+                ({
+                    titulo: document.title,
+                    enlaces: Array.from(document.querySelectorAll('a'))
+                        .map(a => a.href)
+                })
+            """
+            eval_result = await session.call_tool(
+                "evaluate_script",
+                {"script": script},
+            )
+            print("Resultado de evaluate_script:")
+            print(eval_result.content)
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-ejemplo"><span class="co-title">Qué aprender aquí</span><code class="inline">evaluate_script</code> es la herramienta más flexible del conjunto, porque te da acceso directo al DOM real renderizado, ideal para extracción de datos dinámicos (SPAs, contenido cargado por JS) donde el scraping HTML tradicional falla.</div>
+        <div class="pager"><button data-goto-tab="tab-e3">← Ejemplo 3</button><button data-goto-tab="tab-e5">Ejemplo 5: auditoría de red →</button></div>
+      </div>
+
+      <!-- TAB E5 -->
+      <div class="tab-panel" id="tab-e5">
+        <h3>4.5 · Ejemplo 5 — Auditoría de red con <code class="inline">list_network_requests</code></h3>
+        <p>Un caso de uso muy potente: analizar qué peticiones de red dispara una página, útil para debugging de performance, detección de llamadas a APIs de terceros o auditorías de seguridad.</p>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>ejemplo_5_red.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def main():
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            await session.call_tool(
+                "navigate_page",
+                {"url": "https://example.com"},
+            )
+
+            # Recuperamos todas las peticiones de red realizadas por la página
+            network_result = await session.call_tool(
+                "list_network_requests",
+                {},
+            )
+            print("Peticiones de red detectadas:")
+            for request in network_result.content:
+                print(f"  - {request}")
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-ejemplo"><span class="co-title">Qué aprender aquí</span>Esta tool es especialmente valiosa combinada con <code class="inline">evaluate_script</code> cuando quieres correlacionar acciones del usuario con las llamadas de red que disparan (por ejemplo, verificar que un formulario efectivamente llama a la API esperada).</div>
+        <div class="pager"><button data-goto-tab="tab-e4">← Ejemplo 4</button><button data-goto-tab="tab-e6">Ejemplo integrador →</button></div>
+      </div>
+
+      <!-- TAB E6 -->
+      <div class="tab-panel" id="tab-e6">
+        <h3>4.6 · Ejemplo integrador — Flujo completo de auditoría web</h3>
+        <p>Este último ejemplo encadena varias herramientas en un flujo realista: navegar, interactuar, capturar evidencia visual, revisar consola y red, todo en una sola sesión.</p>
+        <div class="flow-chips">
+          <span class="flow-chip">1️⃣ Navegación</span><span class="flow-arrow">→</span>
+          <span class="flow-chip">2️⃣ Interacción (clic)</span><span class="flow-arrow">→</span>
+          <span class="flow-chip">3️⃣ Captura de evidencia</span><span class="flow-arrow">→</span>
+          <span class="flow-chip">4️⃣ Consola</span><span class="flow-arrow">→</span>
+          <span class="flow-chip">5️⃣ Red</span><span class="flow-arrow">→</span>
+          <span class="flow-chip">6️⃣ Metadatos JS</span>
+        </div>
+        <div class="code-block">
+          <div class="code-head"><span class="fname"><span class="dots"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i></span>ejemplo_6_auditoria.py</span><span class="lang-tag">PYTHON</span><button class="copy-btn">⧉ Copiar</button></div>
+<pre><code>import asyncio
+import base64
+import sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def get_server_params() -> StdioServerParameters:
+    if sys.platform == "win32":
+        cmd, args = "cmd", ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    else:
+        cmd, args = "npx", ["-y", "chrome-devtools-mcp@latest"]
+    return StdioServerParameters(command=cmd, args=args)
+
+async def auditar_pagina(url: str, selector_click: str | None = None):
+    server_params = get_server_params()
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            reporte = {"url": url, "pasos": []}
+
+            # 1. Navegación
+            await session.call_tool("navigate_page", {"url": url})
+            reporte["pasos"].append("Navegación completada")
+
+            # 2. Interacción opcional
+            if selector_click:
+                await session.call_tool("click", {"selector": selector_click})
+                reporte["pasos"].append(f"Clic realizado en: {selector_click}")
+
+            # 3. Captura de pantalla como evidencia
+            screenshot = await session.call_tool(
+                "take_screenshot", {"fullPage": True}
+            )
+            for item in screenshot.content:
+                if hasattr(item, "data"):
+                    with open("evidencia_auditoria.png", "wb") as f:
+                        f.write(base64.b64decode(item.data))
+            reporte["pasos"].append("Captura de evidencia guardada")
+
+            # 4. Revisión de consola
+            consola = await session.call_tool("list_console_messages", {})
+            reporte["mensajes_consola"] = consola.content
+
+            # 5. Revisión de red
+            red = await session.call_tool("list_network_requests", {})
+            reporte["peticiones_red"] = red.content
+
+            # 6. Extracción de metadatos vía JS
+            metadatos = await session.call_tool(
+                "evaluate_script",
+                {"script": "({titulo: document.title, url: window.location.href})"},
+            )
+            reporte["metadatos"] = metadatos.content
+            return reporte
+
+async def main():
+    reporte_final = await auditar_pagina(
+        url="https://example.com",
+        selector_click="a",
+    )
+    print("=== REPORTE DE AUDITORÍA ===")
+    for clave, valor in reporte_final.items():
+        print(f"{clave}: {valor}")
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+        </div>
+        <div class="callout co-ejemplo"><span class="co-title">Qué aprender aquí</span>En proyectos reales, rara vez usarás una sola tool de forma aislada. Este patrón —encapsular el flujo completo en una función reutilizable como <code class="inline">auditar_pagina()</code>— es la base para construir pipelines de QA automatizado, agentes de IA que navegan webs, o herramientas internas de monitoreo.</div>
+        <div class="pager"><button data-goto-tab="tab-e5">← Ejemplo 5</button><button data-goto-tab="tab-base">↑ Volver a la plantilla base</button></div>
+      </div>
+    </div>
+
+    <h3>🧭 Mapa de herramientas (tools) del servidor</h3>
+    <p>Pulsa cada herramienta para ver su descripción y en qué ejemplos se utiliza:</p>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">🧭</span><span class="acc-title">navigate_page<small>Navegación</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Navega la página a una URL indicada, p. ej. <code class="inline">{"url": "https://example.com"}</code>. Es el primer paso de todos los flujos del tutorial.
+      <div class="used"><span class="chip">Ejemplo 1</span> <span class="chip">Ejemplo 2</span> <span class="chip">Ejemplo 3</span> <span class="chip">Ejemplo 4</span> <span class="chip">Ejemplo 5</span> <span class="chip">Ejemplo integrador</span></div></div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">🖱️</span><span class="acc-title">click<small>Interacción</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Hace clic en un elemento identificado por selector CSS, p. ej. <code class="inline">{"selector": "a"}</code>. Simula interacciones de usuario reales.
+      <div class="used"><span class="chip">Ejemplo 3</span> <span class="chip">Ejemplo integrador</span></div></div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">📸</span><span class="acc-title">take_screenshot<small>Evidencia visual</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Captura la pantalla de la página (con opción <code class="inline">fullPage: True</code>). Las imágenes se devuelven codificadas en base64 dentro de <code class="inline">result.content</code>.
+      <div class="used"><span class="chip">Ejemplo 2</span> <span class="chip">Ejemplo integrador</span></div></div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">⚡</span><span class="acc-title">evaluate_script<small>JavaScript en la página</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Ejecuta JavaScript arbitrario dentro del contexto de la página: la herramienta más flexible del conjunto, con acceso directo al DOM real renderizado.
+      <div class="used"><span class="chip">Ejemplo 4</span> <span class="chip">Ejemplo integrador</span></div></div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">🖥️</span><span class="acc-title">list_console_messages<small>Observabilidad</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Lista los mensajes registrados en la consola del navegador: esencial para detectar errores o warnings de JavaScript tras una interacción.
+      <div class="used"><span class="chip">Ejemplo 3</span> <span class="chip">Ejemplo integrador</span></div></div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">🌐</span><span class="acc-title">list_network_requests<small>Observabilidad</small></span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Recupera todas las peticiones de red realizadas por la página: útil para debugging de performance, detección de APIs de terceros y auditorías de seguridad.
+      <div class="used"><span class="chip">Ejemplo 5</span> <span class="chip">Ejemplo integrador</span></div></div></div></div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- BUENAS PRÁCTICAS                                              -->
+<!-- ============================================================ -->
+<section id="practicas" class="view">
+  <div class="container">
+    <h2 class="sec"><span class="ico">✅</span> 5 · Cierre y buenas prácticas</h2>
+    <p class="lead">Al integrar Chrome DevTools MCP en proyectos profesionales, ten en cuenta:</p>
+
+    <div class="callout co-error"><span class="co-title">Manejo de errores</span>Envuelve las llamadas a <code class="inline">session.call_tool(...)</code> en bloques <code class="inline">try/except</code> para capturar fallos de red, selectores inexistentes o timeouts del navegador.</div>
+
+    <div class="callout co-info"><span class="co-title">Cierre limpio de sesión</span>Gracias al uso de <code class="inline">async with</code>, el transporte <code class="inline">stdio</code> y el proceso de Node.js se cierran automáticamente al salir del bloque, incluso si ocurre una excepción. Evita mantener sesiones abiertas más tiempo del necesario.</div>
+
+    <div class="callout co-warn"><span class="co-title">Versión del servidor</span>Usar <code class="inline">@latest</code> es cómodo en desarrollo, pero en entornos de producción o CI/CD considera fijar una versión específica (<code class="inline">chrome-devtools-mcp@x.y.z</code>) para evitar cambios de comportamiento inesperados entre ejecuciones.</div>
+
+    <div class="callout co-warn"><span class="co-title">Uso responsable</span>Al automatizar navegación real, respeta siempre los términos de servicio de los sitios que visitas y evita cargas de tráfico excesivas sobre servidores de terceros.</div>
+
+    <div class="callout co-info"><span class="co-title">Multiplataforma</span>La distinción entre <code class="inline">win32</code> y el resto de sistemas operativos (mostrada en todos los ejemplos) es crítica: en Windows, <code class="inline">npx</code> debe invocarse a través de <code class="inline">cmd /c</code>, mientras que en Linux/Mac puede ejecutarse directamente.</div>
+
+    <div class="final-box">
+      <p>🎓 Con estos fundamentos, ya tienes todo lo necesario para construir desde simples scripts de captura de pantalla hasta <b>agentes de IA completos</b> capaces de navegar, interactuar y auditar la web en tiempo real usando <b>Chrome DevTools MCP</b>.</p>
+    </div>
+
+    <h3>🧠 Comprueba lo aprendido</h3>
+    <p>Pulsa cada pregunta para revelar la respuesta (todas se derivan directamente del contenido del tutorial):</p>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">❓</span><span class="acc-title">¿Por qué se usa stdio en lugar de HTTP como transporte?</span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Porque para un caso de uso local, stdio es más simple y seguro: no hay puertos que abrir ni gestionar; el proceso hijo muere automáticamente si el proceso padre termina; y no hay superficie de red expuesta — todo ocurre dentro de la misma máquina, entre procesos padre-hijo.</div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">❓</span><span class="acc-title">¿Qué comando ejecuta el servidor sin instalación global y qué hace el flag -y?</span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner"><code class="inline">npx -y chrome-devtools-mcp@latest</code>. <code class="inline">npx</code> descarga (o reutiliza desde caché) la última versión publicada del paquete y la ejecuta como un proceso independiente; el flag <code class="inline">-y</code> evita que npm pida confirmación interactiva.</div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">❓</span><span class="acc-title">¿Cómo devuelve take_screenshot la imagen y cómo se guarda en disco?</span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Las tools que devuelven binarios (imágenes) lo hacen codificadas en base64 dentro de <code class="inline">result.content</code>. Se decodifica con <code class="inline">base64.b64decode(item.data)</code> y se escribe en un archivo (p. ej. <code class="inline">captura_example_com.png</code>) abierto en modo binario <code class="inline">"wb"</code>.</div></div></div>
+
+    <div class="acc-item"><button class="acc-head"><span class="tool-ico">❓</span><span class="acc-title">¿Por qué conviene llamar a session.list_tools() al empezar un proyecto?</span><span class="acc-caret">▼</span></button>
+      <div class="acc-body"><div class="acc-inner">Porque permite validar en tiempo de ejecución qué acciones soporta la versión del servidor que <code class="inline">npx</code> descargó, sin depender de documentación desactualizada.</div></div></div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- CRÉDITOS                                                      -->
+<!-- ============================================================ -->
+<section id="creditos" class="view">
+  <div class="container credits-center">
+    <h2 class="sec" style="justify-content:center"><span class="ico">⭐</span> Créditos</h2>
+    <div class="cover-wrap">
+      <svg class="cover" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img"
+           aria-label="Animación del flujo MCP: cliente Python comunicándose por stdio y JSON-RPC 2.0 con el servidor chrome-devtools-mcp, que controla un navegador Chrome real mediante CDP">
+        <use href="#cover-art" xlink:href="#cover-art"></use>
+      </svg>
+    </div>
+
+    <h1 style="font-size:clamp(28px,4.5vw,44px)">Chrome DevTools MCP</h1>
+    <p class="subtitle">Tutorial técnico completo: de cero a nivel profesional en la integración y uso del servidor oficial Chrome DevTools MCP de Google con Python.</p>
+
+    <div class="author-card">
+      <div class="avatar">RS</div>
+      <h3 style="margin:0;color:var(--text)">Rubén Sbarsky</h3>
+      <p class="muted" style="margin:6px 0 16px">Autor del tutorial · Chrome DevTools MCP by Rubén Sbarsky</p>
+      <div class="meta-chips" style="margin:0">
+        <span class="chip">📅 Fecha: <b>27/08/2026</b></span>
+        <span class="chip">🕔 Hora: <b>17:35:18</b></span>
+      </div>
+    </div>
+
+    <p class="muted">📚 Material elaborado con fines exclusivamente <b>educativos y de divulgación</b>.<br>Todo el contenido se basa en el documento original proporcionado, sin fuentes externas.</p>
+    <p class="latin">“Fiat iustitia, ruat caelum.”</p>
+  </div>
+</section>
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer>
+  <p>📚 Tutorial solo con fines Educativos y Divulgación</p>
+  <p>👨‍💻 Créditos: Rubén Sbarsky</p>
+  <p>📅 FECHA: 27/08/2026</p>
+  <p>Hora: 17:35:18</p>
+  <p class="latin">Fiat iustitia, ruat caelum.</p>
+</footer>
+
+<button id="toTop" aria-label="Volver arriba">↑</button>
+
+<script>
+(function(){
+  "use strict";
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Barra de progreso ---------- */
+  var bar = document.getElementById("progressBar");
+  function updateProgress(){
+    var d = document.documentElement;
+    var max = d.scrollHeight - d.clientHeight;
+    var top = d.scrollTop || document.body.scrollTop;
+    bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+  }
+
+  /* ---------- Botón volver arriba ---------- */
+  var toTop = document.getElementById("toTop");
+  function updateToTop(){
+    var top = document.documentElement.scrollTop || document.body.scrollTop;
+    toTop.classList.toggle("show", top > 320);
+  }
+  toTop.addEventListener("click", function(){
+    window.scrollTo({top:0, behavior: reduced ? "auto" : "smooth"});
+  });
+  window.addEventListener("scroll", function(){ updateProgress(); updateToTop(); }, {passive:true});
+  window.addEventListener("resize", updateProgress);
+
+  /* ---------- Navegación SPA ---------- */
+  var views = document.querySelectorAll(".view");
+  var navBtns = document.querySelectorAll(".nav-btn");
+  function go(id){
+    var target = document.getElementById(id);
+    if(!target) return;
+    views.forEach(function(v){ v.classList.toggle("active", v.id === id); });
+    navBtns.forEach(function(b){
+      var act = b.getAttribute("data-target") === id;
+      b.classList.toggle("active", act);
+      if(act){ try{ b.scrollIntoView({behavior: reduced ? "auto" : "smooth", inline:"center", block:"nearest"}); }catch(e){} }
+    });
+    window.scrollTo(0, 0);
+    updateProgress();
+    updateToTop();
+  }
+  document.querySelectorAll("[data-target]").forEach(function(el){
+    el.addEventListener("click", function(ev){ ev.preventDefault(); go(el.getAttribute("data-target")); });
+  });
+
+  /* ---------- Tabs de ejemplos ---------- */
+  function activateTab(tabId){
+    var tabs = document.getElementById("mainTabs");
+    if(!tabs) return;
+    tabs.querySelectorAll(".tab-btn").forEach(function(b){
+      b.classList.toggle("active", b.getAttribute("data-tab") === tabId);
+    });
+    tabs.querySelectorAll(".tab-panel").forEach(function(p){
+      p.classList.toggle("active", p.id === tabId);
+    });
+  }
+  document.querySelectorAll(".tab-btn").forEach(function(b){
+    b.addEventListener("click", function(){ activateTab(b.getAttribute("data-tab")); });
+  });
+  document.querySelectorAll("[data-goto-tab]").forEach(function(b){
+    b.addEventListener("click", function(){
+      activateTab(b.getAttribute("data-goto-tab"));
+      var tabsTop = document.getElementById("mainTabs");
+      if(tabsTop){ tabsTop.scrollIntoView({behavior: reduced ? "auto" : "smooth", block:"start"}); }
+    });
+  });
+
+  /* ---------- Acordeones ---------- */
+  document.querySelectorAll(".acc-head").forEach(function(head){
+    head.addEventListener("click", function(){
+      var item = head.parentElement;
+      var body = item.querySelector(".acc-body");
+      var open = item.classList.toggle("open");
+      body.style.maxHeight = open ? body.scrollHeight + "px" : "0px";
+      head.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  });
+  window.addEventListener("resize", function(){
+    document.querySelectorAll(".acc-item.open .acc-body").forEach(function(body){
+      body.style.maxHeight = body.scrollHeight + "px";
+    });
+  });
+
+  /* ---------- Copiar código ---------- */
+  function copyText(text, done){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text, done); });
+    } else { fallbackCopy(text, done); }
+  }
+  function fallbackCopy(text, done){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+    done();
+  }
+  document.querySelectorAll(".copy-btn").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var block = btn.closest(".code-block");
+      var code = block ? block.querySelector("code") : null;
+      if(!code) return;
+      copyText(code.innerText, function(){
+        var original = btn.textContent;
+        btn.textContent = "✓ ¡Copiado!";
+        setTimeout(function(){ btn.textContent = original; }, 1600);
+      });
+    });
+  });
+
+  /* ---------- Accesibilidad: reducir movimiento (SMIL) ---------- */
+  if(reduced){
+    document.querySelectorAll("svg.cover").forEach(function(s){
+      try{ if(s.pauseAnimations){ s.pauseAnimations(); } }catch(e){}
+    });
+  }
+
+  updateProgress();
+  updateToTop();
+})();
+</script>
+</body>
+</html>
